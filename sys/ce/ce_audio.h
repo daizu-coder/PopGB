@@ -53,6 +53,14 @@ void CeAudioPrimeSilence(unsigned ms);
  * call every frame regardless of whether a device is open (0 if not). */
 unsigned CeAudioGetBufferOccupancyPercent(void);
 
+/* How many times the ring has run dry during play since the program
+ * started (each time CeAudioFlushUnderrun() fades to silence - once per
+ * empty spell, not per poll; the empty ring right after the menu
+ * discards it is not counted, see pcm_pause()). Only ever grows (wraps
+ * at 2^32); ce_main.c's perf log prints the difference every ~5s
+ * (v1.5.0). */
+unsigned CeAudioGetUnderrunCount(void);
+
 /* True while a waveOut device is actually open (pcm_init()'s
  * OpenWaveOut() succeeded and pcm_close() hasn't run yet). ce_main.c's
  * doevents() frame limiter uses this to decide between ring-backed

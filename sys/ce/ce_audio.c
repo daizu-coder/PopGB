@@ -718,6 +718,11 @@ void CeAudioPrimeSilence(unsigned ms)
     s_ringHead = head + n;
 }
 
+unsigned CeAudioGetUnderrunCount(void)
+{
+    return s_underrunCount;
+}
+
 unsigned CeAudioGetBufferOccupancyPercent(void)
 {
     unsigned backlog;

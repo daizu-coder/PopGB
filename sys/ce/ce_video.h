@@ -21,15 +21,17 @@
  * vid_end() skips only the blit to the screen, never gnuboy's own
  * drawing, while the audio ring's fill (ce_audio.h's
  * CeAudioGetBufferOccupancyPercent) is at or below a threshold, up to
- * Frame Skip frames in a row. The dialog also holds the UI language and
- * debug log toggles.
+ * Frame Skip frames in a row. Skip Mode (v1.5.0) picks between that
+ * (Auto) and Manual, which always skips a fixed number of blits after
+ * every drawn one (Off/1..9) without reading the audio ring. The dialog
+ * also holds the UI language and debug log toggles.
  */
 #ifndef CE_VIDEO_H
 #define CE_VIDEO_H
 
 #include <windows.h>
 
-/* Loads saved Scale/Color Filter/Frame Skip/Debug Log from the config
+/* Loads saved Scale/Color Filter/Skip Mode/Frame Skip/Debug Log from the config
  * file into gnuboy's own `colorfilter` rcvar, this file's own statics and
  * ce_log.c, and forces lcd.c's `scale` rcvar to 1. Call once from
  * WinMain, after rc_exportvars(lcd_exports) has run (so the `scale`/
@@ -87,5 +89,12 @@ unsigned CeVideoGetAndResetBlitMs(void);
  * ... blit ..." summary line. 0/0 until the first 60 blits finish.
  * Independent of the CE_PERF_DIAG accessor above. */
 void CeVideoGetBlitPerf(unsigned *avgMs, unsigned *maxMs);
+
+/* For the debug log (v1.5.0): frames vid_end() actually blitted since
+ * the program started (only ever grows, wraps at 2^32), and the current
+ * Skip Mode ("auto"/"manual") with that mode's own number (0 = Off). */
+unsigned CeVideoGetDrawnFrameCount(void);
+const char *CeVideoGetFrameSkipModeName(void);
+int CeVideoGetFrameSkipNumber(void);
 
 #endif

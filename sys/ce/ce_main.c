@@ -212,6 +212,15 @@ static int LoadRom(const char *path)
 	emu_reset();
 	CeVideoInvalidateLastImage(); /* screenshot: don't save the previous ROM's picture */
 	g_romLoaded = 1;
+	{
+		/* Debug log only (v1.5.0): which ROM the following perf lines
+		 * belong to, and the frame skip setting it started with. path is
+		 * already UTF-8 (see PickAndLoadRom()). */
+		const char *name = strrchr(path, '\\');
+		if (!name) name = strrchr(path, '/');
+		CeLog("LoadRom: rom=\"%s\" frameskip=%s %d", name ? name + 1 : path,
+		      CeVideoGetFrameSkipModeName(), CeVideoGetFrameSkipNumber());
+	}
 	return 1;
 }
 
@@ -2016,6 +2025,46 @@ void doevents(void)
 				s_uPerfFrames     = 0;
 			}
 		}
+	}
+
+	/* "perf: actual fps" line every ~5s (v1.5.0, debug log only - CeLog()
+	 * is a no-op otherwise): frames run, frames actually drawn (Frame
+	 * Skip), audio underruns, and the frame skip setting, so the log alone
+	 * shows what share of frames each setting drew. A gap of more than 1s
+	 * (menu, dialogs) starts the window over. Same line as the sister
+	 * ports' v1.5.0. */
+	{
+		static DWORD    s_fpsT0 = 0, s_fpsLast = 0;
+		static unsigned s_fpsFrames = 0;
+		static unsigned s_fpsDrawn0 = 0;    /* CeVideoGetDrawnFrameCount() at s_fpsT0 */
+		static unsigned s_fpsUnderrun0 = 0; /* CeAudioGetUnderrunCount() at s_fpsT0 */
+		DWORD fpsNow = GetTickCount();
+
+		if (s_fpsT0 == 0 || fpsNow - s_fpsLast > 1000)
+		{
+			s_fpsT0 = fpsNow;
+			s_fpsFrames = 0;
+			s_fpsDrawn0 = CeVideoGetDrawnFrameCount();
+			s_fpsUnderrun0 = CeAudioGetUnderrunCount();
+		}
+		else if (++s_fpsFrames, fpsNow - s_fpsT0 >= 5000)
+		{
+			unsigned fps10 = (unsigned)((s_fpsFrames * 10000u) / (fpsNow - s_fpsT0));
+			int framelenUs = rc_getint("framelen");
+			unsigned tgt10 = (framelenUs > 0) ? (unsigned)((10000000u + (unsigned)framelenUs / 2) / (unsigned)framelenUs) : 0;
+			unsigned drawn = CeVideoGetDrawnFrameCount() - s_fpsDrawn0;
+			unsigned underruns = CeAudioGetUnderrunCount() - s_fpsUnderrun0;
+
+			CeLog("perf: actual fps=%u.%u (target %u.%u) over %ums frames=%u drawn=%u underruns=%u frameskip=%s %d",
+			      fps10 / 10, fps10 % 10, tgt10 / 10, tgt10 % 10, (unsigned)(fpsNow - s_fpsT0),
+			      s_fpsFrames, drawn, underruns,
+			      CeVideoGetFrameSkipModeName(), CeVideoGetFrameSkipNumber());
+			s_fpsT0 = fpsNow;
+			s_fpsFrames = 0;
+			s_fpsDrawn0 = CeVideoGetDrawnFrameCount();
+			s_fpsUnderrun0 = CeAudioGetUnderrunCount();
+		}
+		s_fpsLast = fpsNow;
 	}
 
 	if (g_menuRequested)
