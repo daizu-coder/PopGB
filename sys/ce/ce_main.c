@@ -665,7 +665,8 @@ static INT_PTR CALLBACK SaveStateDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPA
 
 /* Save State: asks, runs state_save(), acknowledges the result - all in
  * one self-drawn dialog (never a nested second modal). Returns 1 if the
- * save ran (user pressed Yes), 0 if declined. */
+ * save ran (user pressed Yes), 0 if declined. The main menu stays open
+ * either way. */
 static int CeConfirmAndSaveState(HWND owner)
 {
 	wcsncpy(s_msgBoxText, CeLangIsJapanese()
@@ -878,9 +879,9 @@ static int CeConfirmSramRollback(HWND owner, const void *oldSram, size_t size)
  * written from the RAM as it still is (not while the game has no .srm
  * yet - there is no save to protect), then the state is loaded as
  * before. A game without one loads exactly as in v1.1.1. The clock
- * (.rtc) is not compared or backed up. Returns 1 when it went on to the
- * load (the menu then closes, as before, even if the load failed), 0 on
- * Cancel. */
+ * (.rtc) is not compared or backed up. Returns 1 when the state was
+ * loaded (the menu then closes back to gameplay), 0 on Cancel or when
+ * the load failed (the menu stays open, like the sister ports). */
 static int CeLoadStateFlow(HWND owner)
 {
 	int ok;
@@ -909,16 +910,16 @@ static int CeLoadStateFlow(HWND owner)
 	}
 
 	/* Same reasoning as Save State - a missing save file (nothing saved
-	 * yet) or a read failure used to look exactly like "the button did
-	 * nothing" from the player's side, with the menu just closing back
-	 * to gameplay in whatever state it was already in. */
+	 * yet) or a read failure would otherwise look exactly like "the
+	 * button did nothing" from the player's side, so the result is
+	 * always shown. */
 	ok = state_load(-1);
 	CeLog("IDC_MM_LOADSTATE: state_load() -> %d, path=\"%s\"",
 	      ok, loader_get_last_state_path());
 	CeShowMsgBox(owner,
 	             ok ? (CeLangIsJapanese() ? L"\x30ed\x30fc\x30c9\x3057\x307e\x3057\x305f\x3002" /* ロードしました。 */ : L"State loaded.")
 	                : (CeLangIsJapanese() ? L"\x30ed\x30fc\x30c9\x306b\x5931\x6557\x3057\x307e\x3057\x305f\x3002" /* ロードに失敗しました。 */ : L"Load failed."));
-	return 1;
+	return ok ? 1 : 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1425,19 +1426,17 @@ static INT_PTR CALLBACK MainMenuDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPAR
 
 		case IDC_MM_SAVESTATE:
 			/* Confirm, save, and acknowledge the result in one
-			 * self-drawn dialog (never a nested second modal). Yes
-			 * closes back to gameplay; No leaves the menu open. */
-			if (g_romLoaded && CeConfirmAndSaveState(hDlg))
-				EndDialog(hDlg, IDC_MM_SAVESTATE);
-			return TRUE;
+			 * self-drawn dialog (never a nested second modal). */
+			if (g_romLoaded)
+				CeConfirmAndSaveState(hDlg);
+			return TRUE; /* stays open either way, like the sister ports */
 
 		case IDC_MM_LOADSTATE:
-			/* Loads, shows the result and closes back to gameplay, as
-			 * before. Cancel in the in-game-save warning (see
-			 * CeLoadStateFlow) loads nothing and leaves the menu open. */
-			if (g_romLoaded && !CeLoadStateFlow(hDlg))
-				return TRUE;
-			EndDialog(hDlg, IDC_MM_LOADSTATE);
+			/* Closes and resumes on success so the player sees the
+			 * loaded state; stays open on failure or Cancel
+			 * (CeLoadStateFlow already showed why). */
+			if (g_romLoaded && CeLoadStateFlow(hDlg))
+				EndDialog(hDlg, IDC_MM_LOADSTATE);
 			return TRUE;
 
 		case IDC_MM_SCREENSHOT:
